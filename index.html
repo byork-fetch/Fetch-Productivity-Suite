@@ -258,6 +258,18 @@ i.ra{background:hsl(265,55%,55%);} i.rs{background:hsl(180,80%,27%);}
 .kt{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-weight:700;margin-right:.2rem;}
 .kt-fp{color:hsl(175,70%,30%);} .kt-r{color:hsl(220,80%,50%);}
 .dark .kt-fp{color:hsl(175,60%,58%);} .dark .kt-r{color:hsl(220,85%,72%);}
+/* v4.4.3: click a stat tile to flip between overall AHT and AHT by stream */
+.tile-flip{cursor:pointer;user-select:none;}
+.tile-flip:focus-visible{outline:2px solid var(--primary);outline-offset:2px;}
+.tile-flip .tile-face-alt{display:none;}
+.tile-flip.show-alt .tile-face-main{display:none;}
+.tile-flip.show-alt .tile-face-alt{display:block;}
+.tile-flip-hint{display:block;margin-top:.45rem;font-size:.72rem;font-weight:600;color:hsl(275,55%,48%);}
+.dark .tile-flip-hint{color:hsl(275,75%,76%);}
+.tile-stream-row{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;font-size:.8rem;padding:.18rem 0;border-bottom:1px dashed var(--border);}
+.tile-stream-row strong{font-variant-numeric:tabular-nums;white-space:nowrap;}
+.tile-stream-row .cnt{font-size:.7rem;color:var(--text-muted);font-weight:400;margin-left:.25rem;}
+.tile-stream-none{font-size:.72rem;color:var(--text-muted);margin-top:.4rem;line-height:1.35;}
 /* v4.4.3: Trends page */
 .tr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:1.25rem;margin-bottom:1.5rem;}
 @media(max-width:560px){.tr-grid{grid-template-columns:1fr;}}
@@ -1649,25 +1661,50 @@ function renderCaseStats() {
     var fa=ahtFromCases(ks.fpCases), raK=ahtFromCases(ks.rCases);
     kAhtSub+='<br><span class="kt kt-fp">'+KOUNT_TYPE_LABEL.FP+'</span> '+fmtSeconds(fa.avgSec)+(fa.count?' ('+fa.count+')':'')+' · <span class="kt kt-r">'+KOUNT_TYPE_LABEL.R+'</span> '+fmtSeconds(raK.avgSec)+(raK.count?' ('+raK.count+')':'');
   }
-  // v4.4.3: Vector Review streams on the Vector Review AHT tile.
-  var vs=vectorStreamSplit(vc), vAhtSub=ahtSub(va,0);
-  VECTOR_STREAM_ORDER.forEach(function(code){
-    var list=vs.byCode[code]; if(!list||!list.length) return;
-    var a=ahtFromCases(list);
-    vAhtSub+='<br><span class="kt kt-v">'+esc(vectorStreamName(code))+'</span> '+list.length+' case'+(list.length===1?'':'s')+' · '+fmtSeconds(a.avgSec);
-  });
+  // v4.4.3: click the Vector Review tile to flip it from the overall AHT to
+  // AHT per stream (click again to flip back). The choice sticks while the
+  // filters and period change.
+  var vs=vectorStreamSplit(vc), vAhtSub=ahtSub(va,0)+'<span class="tile-flip-hint">Click for AHT by stream ⇄</span>';
+  var vPrior=vectorStreamSplit(prior.filter(function(c){return c.platform==='Vector Review';}));
+  var withCases=VECTOR_STREAM_ORDER.filter(function(code){ return (vs.byCode[code]||[]).length; });
+  var withoutCases=VECTOR_STREAM_ORDER.filter(function(code){ return !(vs.byCode[code]||[]).length; });
+  var vRows=withCases.map(function(code){
+    var list=vs.byCode[code], a=ahtFromCases(list), pa=ahtFromCases(vPrior.byCode[code]||[]);
+    return '<div class="tile-stream-row"><span class="kt kt-v">'+esc(vectorStreamName(code))+'</span><strong>'+fmtSeconds(a.avgSec)+'<span class="cnt">('+list.length+')</span>'+deltaBadge(a.avgSec,pa.avgSec,true)+'</strong></div>';
+  }).join('');
+  if (vs.untagged) { var ua=ahtFromCases(vc.filter(function(c){return !vectorStream(c);})); vRows+='<div class="tile-stream-row"><span style="color:var(--text-muted)">No stream</span><strong style="color:var(--text-muted)">'+fmtSeconds(ua.avgSec)+'<span class="cnt">('+vs.untagged+')</span></strong></div>'; }
+  if (!vRows) vRows='<div class="tile-stream-none">No Vector Review cases for this period.</div>';
+  var vAlt='<div class="stat-label">Vector Review AHT by stream</div>'+vRows
+    +(withoutCases.length && vc.length ? '<div class="tile-stream-none">No cases: '+withoutCases.map(function(c){return esc(vectorStreamName(c));}).join(', ')+'</div>' : '')
+    +(!vs.tagged && vc.length ? '<div class="tile-stream-none">Streams record from extension 4.4.3 on.</div>' : '')
+    +'<span class="tile-flip-hint">Click for overall AHT ⇄</span>';
   var cards=[
     {label:"Cases ("+periodLabel()+")",value:String(inRange.length)+deltaBadge(inRange.length,prior.length,null),sub:kCountTxt+" · Dispute Review "+zc.length+(rc.length?" · RADAR "+rc.length:"")+(vc.length?" · Vector Review "+vc.length:"")+" · vs. prior period: "+prior.length},
     {label:"Kount AHT",value:fmtSeconds(ka.avgSec)+deltaBadge(ka.avgSec,pka.avgSec,true),sub:kAhtSub},
     {label:"Dispute Review AHT",value:fmtSeconds(za.avgSec)+deltaBadge(za.avgSec,pza.avgSec,true),sub:ahtSub(za,zBulk)},
-    {label:"Vector Review AHT",value:fmtSeconds(va.avgSec)+deltaBadge(va.avgSec,pva.avgSec,true),sub:vAhtSub}
+    {label:"Vector Review AHT",value:fmtSeconds(va.avgSec)+deltaBadge(va.avgSec,pva.avgSec,true),sub:vAhtSub,alt:vAlt,flipKey:"vectorStreams"}
   ];
   // v4.3.9: RADAR is retired. Its AHT card only appears for date ranges
   // that still have RADAR cases in them (historical review).
   if (rc.length) cards.splice(3,0,{label:"RADAR AHT",value:fmtSeconds(ra.avgSec)+deltaBadge(ra.avgSec,pra.avgSec,true),sub:ahtSub(ra,rBulk)});
   var g=document.getElementById("caseStatsGrid");
-  if (g) g.innerHTML=cards.map(function(c){return '<div class="stat-card case-card"><div class="stat-label">'+c.label+'</div><div class="stat-value">'+c.value+'</div><div class="stat-sub">'+c.sub+'</div></div>';}).join("");
+  if (g) g.innerHTML=cards.map(function(c){
+    var main='<div class="stat-label">'+c.label+'</div><div class="stat-value">'+c.value+'</div><div class="stat-sub">'+c.sub+'</div>';
+    if (!c.alt) return '<div class="stat-card case-card">'+main+'</div>';
+    var on = !!(state.tileFlips && state.tileFlips[c.flipKey]);
+    return '<div class="stat-card case-card tile-flip'+(on?' show-alt':'')+'" tabindex="0" role="button" aria-pressed="'+on+'" data-flip="'+c.flipKey+'" onclick="toggleTileFlip(this)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleTileFlip(this);}">'
+      +'<div class="tile-face-main">'+main+'</div><div class="tile-face-alt">'+c.alt+'</div></div>';
+  }).join("");
   renderRoleAhtSection();
+}
+
+// v4.4.3: flip a stat tile between its two views (remembered across re-renders).
+function toggleTileFlip(el){
+  var key = el.getAttribute("data-flip");
+  state.tileFlips = state.tileFlips || {};
+  state.tileFlips[key] = !el.classList.contains("show-alt");
+  el.classList.toggle("show-alt", state.tileFlips[key]);
+  el.setAttribute("aria-pressed", String(state.tileFlips[key]));
 }
 
 // ============================================================
