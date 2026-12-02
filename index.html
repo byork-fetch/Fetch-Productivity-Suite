@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
+<meta name="referrer" content="no-referrer" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>PI Productivity Suite</title>
 <link rel="icon" type="image/webp" href="fraudteamlogo.webp">
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js" integrity="sha384-FcQlsUOd0TJjROrBxhJdUhXTUgNJQxTMcxZe6nHbaEfFL1zjQ+bq/uRoBQxb0KMo" crossorigin="anonymous"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
@@ -2737,7 +2738,7 @@ function renderSupervisorFilters(assignments){
   var visible=(assignments||[]).filter(function(a){ return !isHiddenAssignment(a); });
   var supers={};visible.forEach(function(a){supers[a.supervisor_email]=a.team_name||a.supervisor_email;});
   var html='<button class="tab-btn '+(state.selectedSupervisor===null?"active":"")+'" onclick="setSupervisorFilter(null)">All Teams</button>';
-  Object.entries(supers).forEach(function(kv){html+='<button class="tab-btn '+(state.selectedSupervisor===kv[0]?"active":"")+'" onclick="setSupervisorFilter(\''+esc(kv[0])+'\')">'+esc(kv[1])+'</button>';});
+  Object.entries(supers).forEach(function(kv){html+='<button class="tab-btn '+(state.selectedSupervisor===kv[0]?"active":"")+'" onclick="setSupervisorFilter(\''+jsq(kv[0])+'\')">'+esc(kv[1])+'</button>';});
   document.getElementById("supervisorFilters").innerHTML=html;
 }
 
@@ -2753,7 +2754,7 @@ function renderRoleFilters(assignments){
   var roles = [...new Set(visible.map(getEffectiveRole))].sort();
   if (roles.length <= 1) { el.innerHTML = ""; return; }
   var html = '<button class="tab-btn '+(state.selectedRole===null?"active":"")+'" onclick="setRoleFilter(null)">All Roles</button>';
-  roles.forEach(function(r){ html += '<button class="tab-btn '+(state.selectedRole===r?"active":"")+'" onclick="setRoleFilter(\''+esc(r)+'\')">'+esc(r)+'</button>'; });
+  roles.forEach(function(r){ html += '<button class="tab-btn '+(state.selectedRole===r?"active":"")+'" onclick="setRoleFilter(\''+jsq(r)+'\')">'+esc(r)+'</button>'; });
   el.innerHTML = html;
 }
 
@@ -2861,12 +2862,12 @@ function renderAttentionBanner(assignments, entries, cases) {
         var checked = state.attentionSelectedKeys[f.key] ? ' checked' : '';
         return '<div style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;padding:.5rem .75rem;background:var(--muted-bg);border-radius:.5rem">'
           + '<label style="display:flex;align-items:center;gap:.6rem;flex:1;min-width:200px;cursor:pointer">'
-          + '<input type="checkbox" class="attention-flag-checkbox"'+checked+' onchange="toggleAttentionFlagSelection(\''+esc(f.key)+'\', this.checked)">'
+          + '<input type="checkbox" class="attention-flag-checkbox"'+checked+' onchange="toggleAttentionFlagSelection(\''+jsq(f.key)+'\', this.checked)">'
           + '<span style="font-size:.85rem"><strong>'+esc(f.analyst)+'</strong> — '+esc(f.message)+(f.caseLink?' <a href="'+esc(f.caseLink)+'" target="_blank" rel="noopener" class="case-link">open ↗</a>':'')+'</span>'
           + '</label>'
           + '<span style="display:flex;gap:.4rem;flex-shrink:0">'
-          + '<button class="btn btn-outline btn-sm" onclick="viewAnalystDetail(\''+esc(f.analyst)+'\')">View</button>'
-          + '<button class="btn btn-outline btn-sm" data-tooltip="Mark reviewed" onclick="markAttentionReviewed(\''+esc(f.key)+'\')" style="color:hsl(142,60%,40%);font-weight:700">✓</button>'
+          + '<button class="btn btn-outline btn-sm" onclick="viewAnalystDetail(\''+jsq(f.analyst)+'\')">View</button>'
+          + '<button class="btn btn-outline btn-sm" data-tooltip="Mark reviewed" onclick="markAttentionReviewed(\''+jsq(f.key)+'\')" style="color:hsl(142,60%,40%);font-weight:700">✓</button>'
           + '</span>'
           + '</div>';
       }).join("")
@@ -2961,7 +2962,7 @@ function renderArchivedBanner() {
     + rows.map(function(r){
         return '<div style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;padding:.5rem .75rem;background:var(--muted-bg);border-radius:.5rem">'
           + '<span style="font-size:.85rem"><strong>'+esc(r.analyst)+'</strong> — '+esc(r.message)+'<br><span style="font-size:.72rem;color:var(--text-muted)">Reviewed by '+esc(r.reviewed_by||"–")+' · '+fmtDateTime(r.reviewed_at)+'</span></span>'
-          + '<button class="btn btn-outline btn-sm" data-tooltip="Restore to Needs Attention" onclick="restoreFlag(\''+esc(r.flag_key)+'\')" style="flex-shrink:0">↺ Restore</button>'
+          + '<button class="btn btn-outline btn-sm" data-tooltip="Restore to Needs Attention" onclick="restoreFlag(\''+jsq(r.flag_key)+'\')" style="flex-shrink:0">↺ Restore</button>'
           + '</div>';
       }).join("")
     + '</div></div>';
@@ -3057,7 +3058,7 @@ function renderTeamContent(data){
     var teammates=(data.teammateRoles||[]).filter(function(a){return HIDDEN_ROLE_LABELS.indexOf(getEffectiveRole(a))===-1;});
     Object.values(groups).forEach(function(g){g.teamCount=teammates.length||g.members.length;});
   }
-  document.getElementById("teamContent").innerHTML=Object.values(groups).map(function(g){return '<div class="team-section"><div class="team-section-header"><span>'+esc(g.label)+'</span><span class="badge">'+(g.teamCount||g.members.length)+' Analyst'+((g.teamCount||g.members.length)===1?'':'s')+'</span></div><div class="team-grid'+(soloView?' team-grid-solo':'')+'">'+g.members.map(function(m){return '<div class="analyst-card" onclick="viewAnalystDetail(\''+esc(m.name)+'\')"><h3>'+esc(m.name)+'</h3><p class="role">'+esc(m.role)+'</p><div class="analyst-meta"><div class="analyst-meta-row"><span>🕐</span><span class="lbl">Total:</span> <strong>'+fmtDurationShort(m.totalSecs)+'</strong></div><div class="analyst-meta-row"><span>📊</span><span class="lbl">Utilization:</span> <strong class="'+(m.util>=75?"util-good":"util-warn")+'">'+m.util+'%</strong></div><div class="analyst-meta-row" title="Time between their first and last tracked activity each day that wasn\'t tracked as anything. It counts against utilization."><span>⏳</span><span class="lbl">Untracked:</span> <strong'+(m.untrackedSecs>=1800?' class="util-warn"':'')+'>'+(m.untrackedSecs>=60?fmtDurationShort(m.untrackedSecs):"None")+'</strong></div><div class="analyst-meta-row"><span>🛡️</span><span class="lbl">Cases:</span> <strong>'+m.caseCount+'</strong></div><div class="analyst-meta-row"><span>⏱️</span><span class="lbl">AHT:</span> <strong>'+fmtSeconds(m.ahtSec)+'</strong></div>'+(m.lastEntry?'<div class="analyst-meta-row"><span>📅</span><span class="lbl">Last Entry:</span> <strong>'+m.lastEntry+'</strong></div>':'')+' </div></div>';}).join("")+'</div></div>';}).join("");
+  document.getElementById("teamContent").innerHTML=Object.values(groups).map(function(g){return '<div class="team-section"><div class="team-section-header"><span>'+esc(g.label)+'</span><span class="badge">'+(g.teamCount||g.members.length)+' Analyst'+((g.teamCount||g.members.length)===1?'':'s')+'</span></div><div class="team-grid'+(soloView?' team-grid-solo':'')+'">'+g.members.map(function(m){return '<div class="analyst-card" onclick="viewAnalystDetail(\''+jsq(m.name)+'\')"><h3>'+esc(m.name)+'</h3><p class="role">'+esc(m.role)+'</p><div class="analyst-meta"><div class="analyst-meta-row"><span>🕐</span><span class="lbl">Total:</span> <strong>'+fmtDurationShort(m.totalSecs)+'</strong></div><div class="analyst-meta-row"><span>📊</span><span class="lbl">Utilization:</span> <strong class="'+(m.util>=75?"util-good":"util-warn")+'">'+m.util+'%</strong></div><div class="analyst-meta-row" title="Time between their first and last tracked activity each day that wasn\'t tracked as anything. It counts against utilization."><span>⏳</span><span class="lbl">Untracked:</span> <strong'+(m.untrackedSecs>=1800?' class="util-warn"':'')+'>'+(m.untrackedSecs>=60?fmtDurationShort(m.untrackedSecs):"None")+'</strong></div><div class="analyst-meta-row"><span>🛡️</span><span class="lbl">Cases:</span> <strong>'+m.caseCount+'</strong></div><div class="analyst-meta-row"><span>⏱️</span><span class="lbl">AHT:</span> <strong>'+fmtSeconds(m.ahtSec)+'</strong></div>'+(m.lastEntry?'<div class="analyst-meta-row"><span>📅</span><span class="lbl">Last Entry:</span> <strong>'+m.lastEntry+'</strong></div>':'')+' </div></div>';}).join("")+'</div></div>';}).join("");
 }
 
 function sortTeamMembers(groups){
@@ -3296,7 +3297,7 @@ function renderDigestRecipientList(list){
   el.innerHTML = list.map(function(r){
     return '<div style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.5rem .75rem;border-bottom:1px solid var(--border)">'
       + '<span style="font-size:.85rem;word-break:break-all">'+esc(r.email)+'</span>'
-      + '<button class="btn btn-outline btn-sm" style="flex-shrink:0" onclick="removeDigestRecipientUI(\''+esc(r.email)+'\')">Remove</button>'
+      + '<button class="btn btn-outline btn-sm" style="flex-shrink:0" onclick="removeDigestRecipientUI(\''+jsq(r.email)+'\')">Remove</button>'
       + '</div>';
   }).join("");
 }
@@ -3829,7 +3830,8 @@ function trBuildTimeHistoryRows(entries){
 
 // Everything in one Excel workbook, one tab per section. The Excel library
 // only loads when this button is used.
-var TR_XLSX_URLS = ["https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js", "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"];
+// v4.4.4: loaded from this site (vendor/xlsx.full.min.js, SheetJS 0.20.3), not a CDN, so nothing third-party runs when someone exports.
+var TR_XLSX_URLS = ["vendor/xlsx.full.min.js"];
 function trLoadXlsx(){
   if (window.XLSX) return Promise.resolve(window.XLSX);
   function tryUrl(i){
@@ -4147,7 +4149,11 @@ function fmtDuration(secs){var h=Math.floor(secs/3600),m=Math.floor((secs%3600)/
 function fmtDurationShort(secs){return Math.floor(secs/3600)+"h "+Math.floor((secs%3600)/60)+"m";}
 function fmtDateTime(iso){if(!iso)return"";return new Date(iso).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});}
 function sum(arr,key){return arr.reduce(function(a,e){return a+(Number(e[key])||0);},0);}
-function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
+// v4.4.4: for text inside an inline handler's quoted JS string, e.g. onclick="fn('NAME')". The browser
+// turns &#39; back into ' before running the handler, so esc() alone can't stop a quote breaking out.
+// JS-escape first, then HTML-escape.
+function jsq(s){return esc(String(s==null?"":s).replace(/\\/g,"\\\\").replace(/'/g,"\\'").replace(/\r?\n/g,"\\n").replace(/</g,"\\x3c"));}
 function getWeekStart(d){var s=new Date(d);s.setDate(d.getDate()-d.getDay());s.setHours(0,0,0,0);return s;}
 // v4.4.1: last full week, Sunday to Saturday (weeks start on Sunday here).
 function lastWeekBounds(now){var s=getWeekStart(now);s.setDate(s.getDate()-7);var e=new Date(s);e.setDate(s.getDate()+6);return{start:formatDate(s),end:formatDate(e)};}
